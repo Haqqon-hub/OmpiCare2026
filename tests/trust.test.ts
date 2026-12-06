@@ -8,7 +8,7 @@ import { hitungTrustScore, labelTrust } from "@/lib/trust";
 //   labelTrust(skor): "Baik" | "Cukup" | "Perlu perhatian"
 type Kasus = { level: "waspada" | "terkonfirmasi"; tidakTerbukti?: boolean };
 const ideal = {
-  slhs: "aktif" as const,
+  slhs: "aktif" as "aktif" | "segera_berakhir" | "tidak_ada_atau_kedaluwarsa",
   kasus90Hari: [] as Kasus[],
   rataJamHakJawab: null as number | null,
   apresiasi30Hari: 0,
