@@ -1,12 +1,15 @@
 import { describe, it, expect } from "vitest";
 import {
-  hitungLevel, kelompokkanKasus, visibilitasPublik,
-  penerimaPeringatan, bolehEksekusi,
+  hitungLevel,
+  hitungSkorKasus24Jam,
+  kelompokkanKasus,
+  visibilitasPublik,
+  penerimaPeringatan,
+  bolehEksekusi,
+  transisiStatusValid,
 } from "@/lib/level";
 
 // Sumber: docs/TRUST_AND_SAFETY.md §4, §8, dan docs/PEMBAGIAN_TUGAS (skenario 5–8, 11–12)
-// ASUMSI signature (repo belum punya lib/*.ts — sesuaikan dengan implementasi):
-//   hitungLevel(kasus, now): "masuk"|"sinyal"|"waspada"|"terkonfirmasi"|"selesai"|"ditolak"
 const now = new Date("2026-12-06T12:00:00Z");
 const jamLalu = (j: number) => new Date(now.getTime() - j * 3600_000);
 const lap = (pelaporId: string, skor: number, jam = 1) => ({ pelaporId, skor, waktu: jamLalu(jam) });
@@ -37,6 +40,11 @@ describe("level.ts — Masuk → Sinyal (skor 24 jam ≥ 3.0 DAN ≥ 2 pelapor i
   it("laporan duplikat (skor 0) tidak dihitung sebagai pelapor independen", () => {
     // A 3.0 + B 0 (duplikat) → hanya 1 pelapor efektif
     expect(hitungLevel(kasus({ laporan: [lap("A", 3.0), lap("B", 0)] }), now)).toBe("masuk");
+  });
+  it("hitungSkorKasus24Jam menghindari floating-point drift dan menghitung pelapor unik", () => {
+    const res = hitungSkorKasus24Jam([lap("A", 0.1), lap("A", 0.2), lap("B", 2.7)], now);
+    expect(res.skor24Jam).toBe(3.0);
+    expect(res.pelaporIndependen).toBe(2);
   });
 });
 
@@ -101,18 +109,28 @@ describe("level.ts — peringatan antar-sekolah", () => {
     { id: "S1", sppgId: "D1" }, { id: "S2", sppgId: "D1" }, { id: "S3", sppgId: "D2" },
   ];
   it("hanya sekolah yang dilayani dapur terkait yang menerima", () => {
-    const ids = penerimaPeringatan({ dapurId: "D1", level: "sinyal" }, sekolah).map((x: { id: string }) => x.id);
+    const ids = penerimaPeringatan({ dapurId: "D1", level: "sinyal" }, sekolah).map((x) => x.id);
     expect(ids).toEqual(expect.arrayContaining(["S1", "S2"]));
     expect(ids).not.toContain("S3");
   });
-  it("tidak ada peringatan sebelum level Sinyal", () => {
+  it("tidak ada peringatan sebelum level Sinyal atau bila ditolak", () => {
     expect(penerimaPeringatan({ dapurId: "D1", level: "masuk" }, sekolah)).toHaveLength(0);
+    expect(penerimaPeringatan({ dapurId: "D1", level: "ditolak" }, sekolah)).toHaveLength(0);
+  });
+  it("jika sekolahPelaporId diberikan dan ada >1 sekolah, sekolah pelapor dikecualikan", () => {
+    const ids = penerimaPeringatan({ dapurId: "D1", level: "sinyal" }, sekolah, "S1").map((x) => x.id);
+    expect(ids).toEqual(["S2"]);
+  });
+  it("jika dapur hanya melayani 1 sekolah, sekolah tersebut tetap menerima peringatan", () => {
+    const satuSekolah = [{ id: "S3", sppgId: "D2" }];
+    const ids = penerimaPeringatan({ dapurId: "D2", level: "sinyal" }, satuSekolah, "S3").map((x) => x.id);
+    expect(ids).toEqual(["S3"]);
   });
 });
 
 describe("level.ts — persetujuan 2 admin (§8)", () => {
-  const aksiTolak = { jenis: "tolak", levelKasus: "waspada" };
-  const aksiTutup = { jenis: "tutup", levelKasus: "terkonfirmasi" };
+  const aksiTolak = { jenis: "tolak", levelKasus: "waspada" as const };
+  const aksiTutup = { jenis: "tutup", levelKasus: "terkonfirmasi" as const };
   it("tolak kasus ≥ Waspada: 1 admin → belum boleh", () => expect(bolehEksekusi(aksiTolak, ["admin1"])).toBe(false));
   it("admin yang sama dua kali → belum boleh", () => expect(bolehEksekusi(aksiTolak, ["admin1", "admin1"])).toBe(false));
   it("2 admin berbeda → boleh", () => expect(bolehEksekusi(aksiTolak, ["admin1", "admin2"])).toBe(true));
@@ -120,8 +138,25 @@ describe("level.ts — persetujuan 2 admin (§8)", () => {
     expect(bolehEksekusi(aksiTutup, ["admin1"])).toBe(false);
     expect(bolehEksekusi(aksiTutup, ["admin1", "admin2"])).toBe(true);
   });
-  it("tolak kasus di bawah Waspada: 1 admin cukup", () => {
+  it("tutup kasus Waspada & tolak kasus di bawah Waspada: 1 admin cukup", () => {
+    expect(bolehEksekusi({ jenis: "tutup", levelKasus: "waspada" }, ["admin1"])).toBe(true);
     expect(bolehEksekusi({ jenis: "tolak", levelKasus: "sinyal" }, ["admin1"])).toBe(true);
+  });
+});
+
+describe("level.ts — validasi transisi status", () => {
+  it("menolak transisi ke status yang sama atau dari status terminal", () => {
+    expect(transisiStatusValid("sinyal", "sinyal").valid).toBe(false);
+    expect(transisiStatusValid("selesai", "waspada").valid).toBe(false);
+    expect(transisiStatusValid("ditolak", "sinyal").valid).toBe(false);
+  });
+  it("menolak naik ke waspada tanpa konfirmasi dan ke terkonfirmasi tanpa lab positif", () => {
+    expect(transisiStatusValid("sinyal", "waspada", { adaKonfirmasi: false }).valid).toBe(false);
+    expect(transisiStatusValid("waspada", "terkonfirmasi", { adaLabPositif: false }).valid).toBe(false);
+  });
+  it("mengizinkan transisi bila syarat terpenuhi", () => {
+    expect(transisiStatusValid("sinyal", "waspada", { adaKonfirmasi: true }).valid).toBe(true);
+    expect(transisiStatusValid("waspada", "terkonfirmasi", { adaLabPositif: true }).valid).toBe(true);
   });
 });
 
