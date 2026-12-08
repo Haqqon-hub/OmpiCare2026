@@ -1,15 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { hitungTrustScore, labelTrust } from "@/lib/trust";
+import { evaluasiStatusSlhs, hitungTrustScore, labelTrust, type KasusTrust, type StatusSlhsTrust } from "@/lib/trust";
 
 // Sumber: docs/TRUST_AND_SAFETY.md §9 (skor 0–100)
 // SLHS 40 + insiden 90 hari 30 + responsivitas 20 + apresiasi 30 hari 10
-// ASUMSI signature:
-//   hitungTrustScore({ slhs, kasus90Hari, rataJamHakJawab, apresiasi30Hari }): number
-//   labelTrust(skor): "Baik" | "Cukup" | "Perlu perhatian"
-type Kasus = { level: "waspada" | "terkonfirmasi"; tidakTerbukti?: boolean };
 const ideal = {
-  slhs: "aktif" as "aktif" | "segera_berakhir" | "tidak_ada_atau_kedaluwarsa",
-  kasus90Hari: [] as Kasus[],
+  slhs: "aktif" as StatusSlhsTrust,
+  kasus90Hari: [] as KasusTrust[],
   rataJamHakJawab: null as number | null,
   apresiasi30Hari: 0,
 };
@@ -18,7 +14,29 @@ const skor = (o: Partial<typeof ideal> = {}) => hitungTrustScore({ ...ideal, ...
 describe("trust.ts — komponen SLHS (40)", () => {
   it("aktif = 40", () => expect(skor({ slhs: "aktif" })).toBe(40 + 30 + 20 + 0));
   it("berakhir < 30 hari = 25", () => expect(skor({ slhs: "segera_berakhir" })).toBe(25 + 30 + 20));
-  it("tidak ada / kedaluwarsa = 0", () => expect(skor({ slhs: "tidak_ada_atau_kedaluwarsa" })).toBe(0 + 30 + 20));
+  it("tidak ada / kedaluwarsa = 0", () => {
+    expect(skor({ slhs: "tidak_ada_atau_kedaluwarsa" })).toBe(0 + 30 + 20);
+    expect(skor({ slhs: "tidak_ada" })).toBe(50);
+    expect(skor({ slhs: "kedaluwarsa" })).toBe(50);
+  });
+});
+
+describe("trust.ts — evaluasiStatusSlhs dinamis dari tanggal berlaku", () => {
+  const now = new Date("2026-12-08T12:00:00Z");
+  const tambahHari = (hari: number) => new Date(now.getTime() + hari * 24 * 3600_000);
+
+  it("tanggal berlaku sudah lewat → kedaluwarsa", () => {
+    expect(evaluasiStatusSlhs("aktif", tambahHari(-1), now)).toBe("kedaluwarsa");
+  });
+  it("tanggal berlaku < 30 hari & status aktif → segera_berakhir", () => {
+    expect(evaluasiStatusSlhs("aktif", tambahHari(10), now)).toBe("segera_berakhir");
+  });
+  it("tanggal berlaku ≥ 30 hari → tetap aktif", () => {
+    expect(evaluasiStatusSlhs("aktif", tambahHari(45), now)).toBe("aktif");
+  });
+  it("tidak mengubah status jika berlakuSampai null", () => {
+    expect(evaluasiStatusSlhs("tidak_ada", null, now)).toBe("tidak_ada");
+  });
 });
 
 describe("trust.ts — riwayat insiden 90 hari (30)", () => {
@@ -29,11 +47,24 @@ describe("trust.ts — riwayat insiden 90 hari (30)", () => {
     expect(skor({ kasus90Hari: [{ level: "waspada" }, { level: "terkonfirmasi" }] })).toBe(60);
   });
   it("tidak negatif: 3 Terkonfirmasi tetap komponen 0", () => {
-    const k: Kasus[] = Array(3).fill({ level: "terkonfirmasi" });
+    const k: KasusTrust[] = Array(3).fill({ level: "terkonfirmasi" });
     expect(skor({ kasus90Hari: k })).toBe(60);
   });
   it("kasus 'Selesai — tidak terbukti' TIDAK mengurangi skor", () => {
     expect(skor({ kasus90Hari: [{ level: "waspada", tidakTerbukti: true }] })).toBe(90);
+    expect(skor({ kasus90Hari: [{ level: "selesai", hasilAkhir: "tidak_terbukti" }] })).toBe(90);
+  });
+  it("kasus 'Selesai — terbukti' mengurangi 20; Masuk/Sinyal/Ditolak tidak mengurangi skor", () => {
+    expect(skor({ kasus90Hari: [{ level: "selesai", hasilAkhir: "terbukti" }] })).toBe(70);
+    expect(
+      skor({
+        kasus90Hari: [
+          { level: "masuk" },
+          { level: "sinyal" },
+          { level: "ditolak" },
+        ],
+      })
+    ).toBe(90);
   });
 });
 
