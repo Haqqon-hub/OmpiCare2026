@@ -44,7 +44,21 @@ const config: Config = {
       },
       fontFamily: {
         display: ["var(--font-jakarta)", "sans-serif"],
+        heading: ["var(--font-jakarta)", "var(--font-inter)", "sans-serif"],
         sans: ["var(--font-inter)", "sans-serif"],
+      },
+      fontSize: {
+        h1: ["2.25rem", { lineHeight: "1.15" }],
+        "h1-lg": ["3rem", { lineHeight: "1.1" }],
+        h2: ["1.5rem", { lineHeight: "1.3" }],
+        h3: ["1.125rem", { lineHeight: "1.4" }],
+        stat: ["2rem", { lineHeight: "1.1" }],
+        body: ["0.9375rem", { lineHeight: "1.6" }],
+        label: ["0.875rem", { lineHeight: "1.4" }],
+        caption: ["0.75rem", { lineHeight: "1.4" }],
+      },
+      maxWidth: {
+        page: "1200px",
       },
       boxShadow: {
         card: "0 4px 20px -2px rgba(15, 23, 42, 0.04)",
