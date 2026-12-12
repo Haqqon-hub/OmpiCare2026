@@ -67,3 +67,28 @@ export function labelSkorKepercayaan(skor: number): "Baik" | "Cukup" | "Perlu pe
 export function bolehTampilNamaDapur(level: Level): boolean {
   return level === "waspada" || level === "terkonfirmasi" || level === "selesai";
 }
+
+/** Format tanggal & jam ringkas bahasa Indonesia (misal "12 Des 2026, 14.30"). */
+export function formatTanggalWaktu(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "-";
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
+}
+
+/** Label peran aktor untuk timeline publik (tanpa identitas pribadi). */
+export const PERAN_LABEL: Record<string, string> = {
+  sistem: "Sistem",
+  publik: "Pelapor",
+  siswa: "Siswa",
+  guru: "Guru",
+  sekolah: "Sekolah",
+  puskesmas: "Puskesmas",
+  sppg: "Dapur SPPG",
+  admin: "Admin",
+};
