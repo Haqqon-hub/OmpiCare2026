@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { Bell, ClipboardCheck, Clock, Search } from "lucide-react";
 import {
   Badge,
@@ -18,7 +19,7 @@ import {
 
 export const metadata: Metadata = {
   title: "Design System",
-  robots: { index: false },
+  robots: { index: false, follow: false },
 };
 
 const colors = [
@@ -47,6 +48,11 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 /** Halaman internal untuk cek design system. Hapus/noindex sebelum submit lomba. */
 export default function DesignSystemPage() {
+  // Halaman referensi internal tim: hanya tersedia saat development,
+  // di build produksi (hosting/penjurian) selalu 404.
+  if (process.env.NODE_ENV === "production") {
+    notFound();
+  }
   return (
     <main className="mx-auto w-full max-w-page space-y-12 px-4 py-10 md:px-6">
       <header className="space-y-3">
