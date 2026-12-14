@@ -1,5 +1,8 @@
 import type { Peran } from "@/lib/supabase/types";
 
+/** Event browser internal untuk menyegarkan status sesi di SiteHeader saat masuk/keluar. */
+export const AUTH_CHANGED_EVENT = "ompicare:auth-changed";
+
 /**
  * Ringkasan sesi pengguna yang aman dikirim ke UI client.
  * Sengaja TIDAK menyertakan userId, pelapor_id, phone_hash, device_hash, atau ip_hash (AGENTS.md #3).

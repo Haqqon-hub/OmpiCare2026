@@ -23,7 +23,10 @@ import {
   SimulationLabel,
   buttonVariants,
 } from "@/components/ui";
-import type { UndanganDetailPublic } from "@/lib/auth-types";
+import {
+  AUTH_CHANGED_EVENT,
+  type UndanganDetailPublic,
+} from "@/lib/auth-types";
 import { klaimUndanganSchema } from "@/lib/validations/undangan";
 
 type UndanganKlaimFormProps = {
@@ -101,12 +104,13 @@ export function UndanganKlaimForm({ undangan }: UndanganKlaimFormProps) {
         }),
       });
 
+      // apiOk() mengembalikan body langsung tanpa wrapper `data`.
       const json = (await res.json().catch(() => null)) as {
         error?: { message?: string };
-        data?: { pesan?: string };
+        pesan?: string;
       } | null;
 
-      if (!res.ok || !json?.data) {
+      if (!res.ok || !json || json.error) {
         setFormNotice(
           json?.error?.message ??
             "Gagal mengaktifkan akun dengan kode undangan ini.",
@@ -115,9 +119,10 @@ export function UndanganKlaimForm({ undangan }: UndanganKlaimFormProps) {
       }
 
       setSuksesPesan(
-        json.data.pesan ??
+        json.pesan ??
           `Akun ${undangan.peran} berhasil diaktifkan melalui kode undangan sekolah.`,
       );
+      window.dispatchEvent(new Event(AUTH_CHANGED_EVENT));
       router.refresh();
     } catch {
       setFormNotice(
