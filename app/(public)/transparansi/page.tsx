@@ -115,7 +115,7 @@ export default async function TransparansiPage() {
               <span className="text-label font-medium">Laporan bulan ini</span>
               <FileText className="size-4 text-primary" aria-hidden="true" />
             </div>
-            <p className="font-display text-stat font-bold text-ink">
+            <p className="font-display text-stat font-bold tabular-nums text-ink">
               {formatAngka(ringkasan.laporan_bulan_ini)}
             </p>
             <p className="text-caption text-ink-muted">
@@ -130,7 +130,7 @@ export default async function TransparansiPage() {
               </span>
               <ShieldCheck className="size-4 text-primary" aria-hidden="true" />
             </div>
-            <p className="font-display text-stat font-bold text-ink">
+            <p className="font-display text-stat font-bold tabular-nums text-ink">
               {formatAngka(ringkasan.persentase_ditindaklanjuti)}%
             </p>
             <p className="text-caption text-ink-muted">
@@ -145,7 +145,7 @@ export default async function TransparansiPage() {
               </span>
               <Clock className="size-4 text-primary" aria-hidden="true" />
             </div>
-            <p className="font-display text-stat font-bold text-ink">
+            <p className="font-display text-stat font-bold tabular-nums text-ink">
               {formatDesimal(ringkasan.rata_jam_respons)} jam
             </p>
             <p className="text-caption text-ink-muted">
@@ -158,7 +158,7 @@ export default async function TransparansiPage() {
               <span className="text-label font-medium">Dapur SLHS aktif</span>
               <Award className="size-4 text-primary" aria-hidden="true" />
             </div>
-            <p className="font-display text-stat font-bold text-ink">
+            <p className="font-display text-stat font-bold tabular-nums text-ink">
               {formatAngka(ringkasan.dapur_slhs_aktif)} /{" "}
               {formatAngka(ringkasan.total_dapur)}
             </p>

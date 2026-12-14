@@ -1,7 +1,13 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { ArrowRight, MapIcon, Plus, ShieldCheck } from "lucide-react";
 import { getBerandaData } from "@/lib/server/beranda-data";
-import { BentoStats, CekDapurSearch, SppgDirectory } from "@/components/beranda";
+import {
+  AksesDitolakBanner,
+  BentoStats,
+  CekDapurSearch,
+  SppgDirectory,
+} from "@/components/beranda";
 import { KasusFeed } from "@/components/kasus";
 import { MapView } from "@/components/map";
 import { SimulationLabel, buttonVariants } from "@/components/ui";
@@ -20,6 +26,11 @@ export default async function HomePage() {
 
   return (
     <main className="mx-auto w-full max-w-page space-y-12 px-4 py-8 md:space-y-16 md:px-6 md:py-12">
+      {/* Pemberitahuan redirect middleware ?error=akses_ditolak */}
+      <Suspense fallback={null}>
+        <AksesDitolakBanner />
+      </Suspense>
+
       {/* 1. Hero & Quick Action (DESIGN.md §4.1) */}
       <section
         aria-labelledby="heading-hero"

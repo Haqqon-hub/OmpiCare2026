@@ -16,7 +16,10 @@ const jakarta = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "OmpiCare — Pelaporan & Pemantauan Keamanan Pangan MBG",
+  title: {
+    default: "OmpiCare — Pelaporan & Pemantauan Keamanan Pangan MBG",
+    template: "%s — OmpiCare",
+  },
   description:
     "Platform pelaporan dan pemantauan keamanan pangan dapur Makan Bergizi Gratis (MBG) yang terverifikasi, berjenjang, dan transparan.",
 };

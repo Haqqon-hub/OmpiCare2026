@@ -29,6 +29,7 @@ import {
   buttonVariants,
 } from "@/components/ui";
 import {
+  AUTH_CHANGED_EVENT,
   CONTOH_UNDANGAN_SIMULASI,
   DEMO_ACCOUNTS,
   getDefaultRedirectByPeran,
@@ -119,6 +120,8 @@ export function MasukClient({
       }
       setSession(null);
       setSesiLokalAktif(false);
+      // Beri tahu SiteHeader agar status login di navbar ikut diperbarui.
+      window.dispatchEvent(new Event(AUTH_CHANGED_EVENT));
       router.refresh();
     } finally {
       setLogoutLoading(false);
@@ -147,22 +150,14 @@ export function MasukClient({
         body: JSON.stringify(parsed.data),
       });
 
+      // apiOk() mengembalikan body tanpa pembungkus `data` (lib/server/api-response.ts).
+      // Hanya `peran` yang dibaca; `user.id` sengaja diabaikan (AGENTS.md #3).
       const json = (await res.json().catch(() => null)) as {
         error?: { code?: string; message?: string };
-        data?: {
-          user?: {
-            peran?: Peran;
-            email?: string | null;
-            nama_tampil?: string | null;
-            phone_mask?: string | null;
-            kelas?: string | null;
-            sekolah_id?: string | null;
-            sppg_id?: string | null;
-          };
-        };
+        user?: { peran?: Peran };
       } | null;
 
-      if (!res.ok || !json?.data?.user) {
+      if (!res.ok || !json?.user) {
         if (modeSimulasiLokal && res.status >= 500) {
           setLoginNotice(
             "Server lokal berjalan dalam mode simulasi tanpa .env.local Supabase. Untuk mencoba alur pelapor terverifikasi gunakan tab OTP Pelapor (Simulasi), atau buka pratinjau Dashboard Sekolah.",
@@ -175,9 +170,9 @@ export function MasukClient({
         return;
       }
 
-      const user = json.data.user;
-      const peran: Peran = user.peran ?? "publik";
+      const peran: Peran = json.user.peran ?? "publik";
       const target = nextPath ?? getDefaultRedirectByPeran(peran);
+      window.dispatchEvent(new Event(AUTH_CHANGED_EVENT));
       router.push(target);
       router.refresh();
     } catch {
@@ -224,24 +219,22 @@ export function MasukClient({
 
       const json = (await res.json().catch(() => null)) as {
         error?: { message?: string };
-        data?: {
-          pesan?: string;
-          phone_mask?: string;
-          kode_otp_simulasi?: string;
-        };
+        pesan?: string;
+        phone_mask?: string;
+        kode_otp_simulasi?: string;
       } | null;
 
-      if (!res.ok || !json?.data) {
+      if (!res.ok || !json || json.error) {
         setOtpNotice(
           json?.error?.message ?? "Gagal meminta kode OTP simulasi.",
         );
         return;
       }
 
-      setOtpSimCode(json.data.kode_otp_simulasi ?? null);
-      setOtpMask(json.data.phone_mask ?? null);
+      setOtpSimCode(json.kode_otp_simulasi ?? null);
+      setOtpMask(json.phone_mask ?? null);
       setOtpMessage(
-        json.data.pesan ??
+        json.pesan ??
           "Kode OTP simulasi berhasil dibuat. Berlaku selama 5 menit.",
       );
       setOtpRequested(true);
@@ -301,10 +294,10 @@ export function MasukClient({
 
       const json = (await res.json().catch(() => null)) as {
         error?: { message?: string };
-        data?: { terverifikasi?: boolean };
+        terverifikasi?: boolean;
       } | null;
 
-      if (!res.ok || !json?.data?.terverifikasi) {
+      if (!res.ok || !json?.terverifikasi) {
         setOtpNotice(
           json?.error?.message ?? "Verifikasi kode OTP gagal. Coba ulangi.",
         );
@@ -312,6 +305,7 @@ export function MasukClient({
       }
 
       const target = nextPath ?? "/lapor";
+      window.dispatchEvent(new Event(AUTH_CHANGED_EVENT));
       router.push(target);
       router.refresh();
     } catch {
