@@ -21,9 +21,26 @@ function loadEnvLocal() {
   }
 }
 
+function normalizePhoneSeed(rawPhone: string): string {
+  const digits = rawPhone.replace(/\D/g, "");
+  if (digits.startsWith("62")) return `0${digits.slice(2)}`;
+  if (digits.startsWith("8")) return `0${digits}`;
+  return digits;
+}
+
 function hashPhoneSeed(phone: string): string {
-  const salt = process.env.PHONE_HASH_SALT ?? "ompicare-default-phone-salt";
-  return crypto.createHash("sha256").update(`${salt}:${phone}`).digest("hex");
+  const normalized = normalizePhoneSeed(phone);
+  const salt = process.env.PHONE_HASH_SALT?.trim();
+  if (!salt) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("Missing PHONE_HASH_SALT in environment");
+    }
+    return crypto
+      .createHmac("sha256", "dev-only-PHONE_HASH_SALT")
+      .update(normalized)
+      .digest("hex");
+  }
+  return crypto.createHmac("sha256", salt).update(normalized).digest("hex");
 }
 
 async function main() {
