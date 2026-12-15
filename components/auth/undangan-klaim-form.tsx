@@ -157,11 +157,12 @@ export function UndanganKlaimForm({ undangan }: UndanganKlaimFormProps) {
           <CardDescription>{suksesPesan}</CardDescription>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="grid grid-cols-1 gap-2.5 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
           <Link
             href={tujuan}
             className={buttonVariants({
               variant: isSiswa ? "cta" : "primary",
+              className: "w-full sm:w-auto",
             })}
           >
             {labelTujuan}
@@ -169,7 +170,10 @@ export function UndanganKlaimForm({ undangan }: UndanganKlaimFormProps) {
           </Link>
           <Link
             href="/masuk"
-            className={buttonVariants({ variant: "secondary" })}
+            className={buttonVariants({
+              variant: "secondary",
+              className: "w-full sm:w-auto",
+            })}
           >
             Ke halaman Masuk
           </Link>
