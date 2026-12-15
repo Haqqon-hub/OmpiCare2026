@@ -325,22 +325,20 @@ export function StepBukti({
         body: JSON.stringify({ aksi: "minta", nomor_hp: parsed.data.nomor_hp }),
       });
 
-      if (res.status >= 500) {
-        fallbackLocalOtp();
-        return;
-      }
-
-      const json = (await res.json()) as {
+      const json = (await res.json().catch(() => null)) as {
         kode_otp_simulasi?: string;
         error?: { message?: string };
-      };
+      } | null;
 
       if (!res.ok) {
-        setOtpError(json.error?.message ?? "Gagal meminta kode OTP.");
+        setOtpError(
+          json?.error?.message ??
+            "Layanan verifikasi OTP sedang tidak tersedia. Coba sesaat lagi."
+        );
         return;
       }
 
-      setSimulasiOtp(json.kode_otp_simulasi ?? null);
+      setSimulasiOtp(json?.kode_otp_simulasi ?? null);
       setUsingLocalOtp(false);
       setOtpRequested(true);
     } catch {

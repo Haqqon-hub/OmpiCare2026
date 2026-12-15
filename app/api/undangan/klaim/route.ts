@@ -7,6 +7,8 @@ import {
   apiOk,
   apiValidationError,
 } from "@/lib/server/api-response";
+import { hashIpFromRequest } from "@/lib/server/hash";
+import { checkRateLimit } from "@/lib/server/rate-limit";
 
 /**
  * POST /api/undangan/klaim
@@ -16,6 +18,16 @@ import {
  */
 export async function POST(req: NextRequest) {
   try {
+    const ipHash = hashIpFromRequest(req);
+    const rlIp = await checkRateLimit(`undangan:klaim:ip:${ipHash}`, 10, 3600_000);
+    if (!rlIp.allowed) {
+      return apiError(
+        "RATE_LIMITED",
+        `Terlalu banyak percobaan klaim undangan dari jaringan ini. Coba lagi dalam ${rlIp.retryAfterSeconds} detik.`,
+        429
+      );
+    }
+
     const body = await req.json();
     const parsed = klaimUndanganSchema.safeParse(body);
     if (!parsed.success) return apiValidationError(parsed.error);

@@ -7,16 +7,28 @@ import {
   apiValidationError,
 } from "@/lib/server/api-response";
 import { requireRoles } from "@/lib/server/auth-guard";
+import { hashIpFromRequest } from "@/lib/server/hash";
+import { checkRateLimit } from "@/lib/server/rate-limit";
 
 /**
  * GET /api/undangan/[kode] — Validasi publik apakah kode undangan valid, kedaluwarsa, penuh, atau dicabut.
  * PATCH /api/undangan/[kode] — Cabut kode undangan oleh sekolah pembuat atau admin.
  */
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   context: { params: Promise<{ kode: string }> }
 ) {
   try {
+    const ipHash = hashIpFromRequest(req);
+    const rlIp = await checkRateLimit(`undangan:cek:ip:${ipHash}`, 30, 3600_000);
+    if (!rlIp.allowed) {
+      return apiError(
+        "RATE_LIMITED",
+        `Terlalu banyak pemeriksaan kode undangan dari jaringan ini. Coba lagi dalam ${rlIp.retryAfterSeconds} detik.`,
+        429
+      );
+    }
+
     const { kode } = await context.params;
     const kodeUpper = decodeURIComponent(kode).trim().toUpperCase();
 
