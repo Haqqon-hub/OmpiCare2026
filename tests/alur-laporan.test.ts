@@ -44,7 +44,10 @@ import { POST } from "@/app/api/laporan/route";
 
 type DbResult = { data?: unknown; error?: unknown; count?: number | null };
 
-function createMockDb(queues: Record<string, DbResult[]>) {
+function createMockDb(
+  queues: Record<string, DbResult[]>,
+  storageFiles: string[] = []
+) {
   const inserts: Record<string, Array<Record<string, unknown> | Array<Record<string, unknown>>>> = {};
   const updates: Record<string, Array<Record<string, unknown>>> = {};
 
@@ -67,6 +70,7 @@ function createMockDb(queues: Record<string, DbResult[]>) {
       eq: () => builder,
       not: () => builder,
       is: () => builder,
+      in: () => builder,
       gte: () => builder,
       order: () => builder,
       limit: () => builder,
@@ -99,7 +103,20 @@ function createMockDb(queues: Record<string, DbResult[]>) {
   };
 
   return {
-    client: { from: (table: string) => makeBuilder(table) },
+    client: {
+      from: (table: string) => makeBuilder(table),
+      storage: {
+        from: () => ({
+          list: (_dirname: string, opts?: { search?: string }) =>
+            Promise.resolve({
+              data: storageFiles
+                .filter((name) => !opts?.search || name === opts.search)
+                .map((name) => ({ name })),
+              error: null,
+            }),
+        }),
+      },
+    },
     inserts,
     updates,
   };
@@ -107,6 +124,9 @@ function createMockDb(queues: Record<string, DbResult[]>) {
 
 const SEKOLAH_ID = "11111111-1111-4111-8111-111111111111";
 const SPPG_ID = "22222222-2222-4222-8222-222222222222";
+const USER_PUBLIK_ID = "33333333-3333-4333-8333-333333333331";
+const FOTO_UUID = "44444444-4444-4444-8444-444444444441";
+const VALID_FOTO_PATH = `${USER_PUBLIK_ID}/2026-12-15/foto-${FOTO_UUID}.jpg`;
 
 const makeRequest = (body: Record<string, unknown>) =>
   new NextRequest("http://localhost:3000/api/laporan", {
@@ -130,7 +150,7 @@ const makePayload = (overrides: Record<string, unknown> = {}) => ({
 
 const defaultActor = (
   peran: "publik" | "guru" | "sekolah" | "puskesmas" = "publik",
-  userId = "user-publik-1"
+  userId = USER_PUBLIK_ID
 ) => ({
   ok: true as const,
   actor: {
@@ -147,7 +167,7 @@ const defaultActor = (
 beforeEach(() => {
   vi.clearAllMocks();
   mockRequireRoles.mockResolvedValue(defaultActor());
-  mockCheckRateLimit.mockReturnValue({ allowed: true, remaining: 9, retryAfterSeconds: 0 });
+  mockCheckRateLimit.mockResolvedValue({ allowed: true, remaining: 9, retryAfterSeconds: 0 });
   mockVerifyTurnstileToken.mockResolvedValue(true);
   mockHashDevice.mockReturnValue("dev-hash-1");
   mockHashIpFromRequest.mockReturnValue("ip-hash-1");
@@ -165,7 +185,7 @@ describe("alur POST /api/laporan (Hari 3)", () => {
         {
           data: [
             {
-              pelapor_id: "user-publik-1",
+              pelapor_id: USER_PUBLIK_ID,
               skor: 1.0,
               duplikat: false,
               created_at: new Date().toISOString(),
@@ -179,15 +199,18 @@ describe("alur POST /api/laporan (Hari 3)", () => {
         { data: { id: "kasus-baru-1" }, error: null }, // insert kasus
         { data: { id: "kasus-baru-1", level: "masuk" } }, // baca level terkini
       ],
-      laporan_bukti: [{ data: null, error: null }],
+      laporan_bukti: [
+        { data: [] }, // pre-check reuse bukti
+        { data: null, error: null }, // insert bukti
+      ],
       status_log: [{ data: null, error: null }],
-    });
+    }, [`foto-${FOTO_UUID}.jpg`]);
     mockCreateAdminClient.mockReturnValue(db.client);
 
     const res = await POST(
       makeRequest(
         makePayload({
-          bukti: [{ jenis: "foto", path_private: "bukti/foto-1.jpg" }],
+          bukti: [{ jenis: "foto", path_private: VALID_FOTO_PATH }],
         })
       )
     );
@@ -205,7 +228,7 @@ describe("alur POST /api/laporan (Hari 3)", () => {
     expect(laporanMasuk.kode_lacak).toMatch(/^CD-\d{4}-\d{4}$/);
     expect(laporanMasuk.catatan).toContain("[telepon-disensor]");
     expect(db.inserts.laporan_bukti?.[0]).toEqual([
-      { laporan_id: "lap-1", jenis: "foto", path_private: "bukti/foto-1.jpg", moderasi: "pending" },
+      { laporan_id: "lap-1", jenis: "foto", path_private: VALID_FOTO_PATH, moderasi: "pending" },
     ]);
     const bodyText = JSON.stringify(json);
     expect(bodyText).not.toContain("pelapor_id");
@@ -222,7 +245,7 @@ describe("alur POST /api/laporan (Hari 3)", () => {
         {
           data: [
             {
-              pelapor_id: "user-publik-1",
+              pelapor_id: USER_PUBLIK_ID,
               sppg_id: SPPG_ID,
               device_hash: "dev-lain",
               ip_hash: "ip-lain",
@@ -234,7 +257,7 @@ describe("alur POST /api/laporan (Hari 3)", () => {
         {
           data: [
             {
-              pelapor_id: "user-publik-1",
+              pelapor_id: USER_PUBLIK_ID,
               skor: 1.0,
               duplikat: false,
               created_at: new Date(Date.now() - 3600_000).toISOString(),
@@ -288,7 +311,7 @@ describe("alur POST /api/laporan (Hari 3)", () => {
         {
           data: [
             {
-              pelapor_id: "user-publik-1",
+              pelapor_id: USER_PUBLIK_ID,
               sppg_id: SPPG_ID,
               device_hash: "dev-lama",
               ip_hash: "ip-lama",
@@ -300,13 +323,13 @@ describe("alur POST /api/laporan (Hari 3)", () => {
         {
           data: [
             {
-              pelapor_id: "user-publik-1",
+              pelapor_id: USER_PUBLIK_ID,
               skor: 1.0,
               duplikat: false,
               created_at: new Date(Date.now() - 1800_000).toISOString(),
             },
             {
-              pelapor_id: "user-publik-1",
+              pelapor_id: USER_PUBLIK_ID,
               skor: 0,
               duplikat: true,
               created_at: new Date().toISOString(),
@@ -398,7 +421,7 @@ describe("alur POST /api/laporan (Hari 3)", () => {
         {
           data: [
             {
-              pelapor_id: "user-publik-1",
+              pelapor_id: USER_PUBLIK_ID,
               skor: 1.0,
               duplikat: false,
               created_at: new Date().toISOString(),

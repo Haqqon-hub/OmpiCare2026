@@ -16,14 +16,40 @@ export const kategoriLaporanSchema = z.enum([
   "dapur_bersih",
 ]);
 
-export const buktiInputSchema = z.object({
-  jenis: z.enum(["foto", "medis"]),
-  path_private: z
-    .string()
-    .min(3, "Path file bukti tidak valid")
-    .max(300)
-    .regex(/^[a-zA-Z0-9/_\-.]+$/, "Path file bukti mengandung karakter terlarang"),
-});
+export const BUKTI_PATH_PRIVATE_REGEX =
+  /^[0-9a-f-]{36}\/\d{4}-\d{2}-\d{2}\/(foto|medis)-[0-9a-f-]{36}\.(jpe?g|png|webp|pdf)$/;
+
+export const buktiInputSchema = z
+  .object({
+    jenis: z.enum(["foto", "medis"]),
+    path_private: z
+      .string()
+      .min(3, "Path file bukti tidak valid")
+      .max(300)
+      .regex(
+        BUKTI_PATH_PRIVATE_REGEX,
+        "Path file bukti tidak valid atau mengandung karakter terlarang"
+      ),
+  })
+  .superRefine((val, ctx) => {
+    const match = BUKTI_PATH_PRIVATE_REGEX.exec(val.path_private);
+    if (!match) return;
+    const [, prefixJenis, ext] = match;
+    if (prefixJenis !== val.jenis) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["path_private"],
+        message: "Jenis bukti tidak cocok dengan nama file yang diunggah.",
+      });
+    }
+    if (val.jenis === "foto" && ext === "pdf") {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["path_private"],
+        message: "Bukti foto makanan tidak boleh berformat PDF.",
+      });
+    }
+  });
 
 export const kirimLaporanSchema = z
   .object({
@@ -112,6 +138,19 @@ export const kirimLaporanSchema = z
             "Laporan apresiasi hanya boleh memakai kategori apresiasi (menu_enak / dapur_bersih).",
         });
       }
+    }
+
+    const seenPaths = new Set<string>();
+    for (const b of val.bukti) {
+      if (seenPaths.has(b.path_private)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["bukti"],
+          message: "Terdapat path file bukti yang duplikat dalam satu laporan.",
+        });
+        break;
+      }
+      seenPaths.add(b.path_private);
     }
   });
 

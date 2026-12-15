@@ -43,7 +43,7 @@ export async function POST(req: NextRequest) {
     const { actor } = authCheck;
 
     const ipHash = hashIpFromRequest(req);
-    const rlIp = checkRateLimit(`laporan:ip:${ipHash}`, 10, 3600_000);
+    const rlIp = await checkRateLimit(`laporan:ip:${ipHash}`, 10, 3600_000);
     if (!rlIp.allowed) {
       return apiError(
         "RATE_LIMITED_IP",
@@ -71,6 +71,79 @@ export async function POST(req: NextRequest) {
     const admin = createAdminClient();
     const now = new Date();
     const batas24JamIso = new Date(now.getTime() - 24 * 3600_000).toISOString();
+
+    // Verifikasi kepemilikan, kecocokan ekstensi, keunikan, dan keberadaan file bukti di storage (A4)
+    if (input.bukti.length > 0) {
+      const uniquePaths = new Set<string>();
+      for (const b of input.bukti) {
+        if (uniquePaths.has(b.path_private)) {
+          return apiError(
+            "DUPLICATE_BUKTI_PATH",
+            "Terdapat file bukti duplikat dalam satu laporan.",
+            400
+          );
+        }
+        uniquePaths.add(b.path_private);
+
+        if (!b.path_private.startsWith(`${actor.userId}/`)) {
+          return apiError(
+            "FORBIDDEN_BUKTI_PATH",
+            "Path file bukti tidak sesuai dengan akun pengunggah.",
+            403
+          );
+        }
+
+        const ext = b.path_private.split(".").pop()?.toLowerCase() ?? "";
+        if (b.jenis === "foto" && !["jpg", "jpeg", "png", "webp"].includes(ext)) {
+          return apiError(
+            "INVALID_BUKTI_TYPE",
+            "Bukti foto makanan harus berupa file gambar (JPG, PNG, atau WebP).",
+            400
+          );
+        }
+        if (
+          b.jenis === "medis" &&
+          !["jpg", "jpeg", "png", "webp", "pdf"].includes(ext)
+        ) {
+          return apiError(
+            "INVALID_BUKTI_TYPE",
+            "Bukti medis harus berupa gambar atau PDF.",
+            400
+          );
+        }
+
+        const lastSlash = b.path_private.lastIndexOf("/");
+        const dirname = b.path_private.slice(0, lastSlash);
+        const filename = b.path_private.slice(lastSlash + 1);
+        const { data: listed, error: listErr } = await admin.storage
+          .from("bukti-private")
+          .list(dirname, { search: filename });
+
+        const fileExists = (listed ?? []).some((item) => item.name === filename);
+        if (listErr || !fileExists) {
+          return apiError(
+            "BUKTI_NOT_FOUND",
+            "File bukti tidak ditemukan di penyimpanan. Silakan unggah ulang file sebelum mengirim laporan.",
+            400
+          );
+        }
+      }
+
+      // Pastikan file bukti belum pernah dipakai di laporan lain sebelum insert laporan
+      const { data: existingBukti } = await admin
+        .from("laporan_bukti")
+        .select("id")
+        .in("path_private", Array.from(uniquePaths))
+        .limit(1);
+
+      if ((existingBukti ?? []).length > 0) {
+        return apiError(
+          "BUKTI_ALREADY_USED",
+          "File bukti tersebut sudah digunakan pada laporan lain.",
+          409
+        );
+      }
+    }
 
     // Rate limit per akun: maksimal 3 laporan per hari (TRUST_AND_SAFETY.md §12)
     const { count: laporanHariIniCount } = await admin
@@ -270,7 +343,23 @@ export async function POST(req: NextRequest) {
         path_private: b.path_private,
         moderasi: "pending" as const,
       }));
-      await admin.from("laporan_bukti").insert(buktiRows);
+      const { error: buktiErr } = await admin
+        .from("laporan_bukti")
+        .insert(buktiRows);
+      if (buktiErr) {
+        if (buktiErr.code === "23505") {
+          return apiError(
+            "BUKTI_ALREADY_USED",
+            "File bukti tersebut sudah digunakan pada laporan lain.",
+            409
+          );
+        }
+        return apiError(
+          "BUKTI_INSERT_FAILED",
+          "Gagal menyimpan lampiran bukti laporan.",
+          500
+        );
+      }
     }
 
     // Catat penerimaan laporan di status_log
