@@ -216,6 +216,10 @@ export async function POST(req: NextRequest) {
       .eq("phone_hash", pHash)
       .maybeSingle();
 
+    // Profil lama (mis. akun ortu hasil seed) memakai email aslinya, bukan syntheticEmail,
+    // sehingga sesi harus dibuat dengan email yang benar-benar terdaftar di auth.
+    let signInEmail = syntheticEmail;
+
     if (!existingProfile) {
       const { data: createdUser, error: createErr } =
         await admin.auth.admin.createUser({
@@ -243,6 +247,19 @@ export async function POST(req: NextRequest) {
         });
       }
     } else {
+      const { data: existingUser } = await admin.auth.admin.getUserById(
+        existingProfile.id
+      );
+      const existingEmail = existingUser?.user?.email?.trim();
+      if (!existingEmail) {
+        return apiError(
+          "OTP_SESSION_FAILED",
+          "Gagal mengaktifkan sesi setelah verifikasi OTP.",
+          500
+        );
+      }
+      signInEmail = existingEmail;
+
       await admin.auth.admin.updateUserById(existingProfile.id, {
         password: syntheticPassword,
         email_confirm: true,
@@ -252,7 +269,7 @@ export async function POST(req: NextRequest) {
     const supabase = await createClient();
     const { data: signInData, error: signInErr } =
       await supabase.auth.signInWithPassword({
-        email: syntheticEmail,
+        email: signInEmail,
         password: syntheticPassword,
       });
 
