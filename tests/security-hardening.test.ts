@@ -258,6 +258,10 @@ describe("A2: Batas percobaan OTP, kedaluwarsa, sekali pakai, dan gate OTP_SIMUL
       },
       auth: {
         admin: {
+          getUserById: vi.fn().mockResolvedValue({
+            data: { user: { id: "u-1", email: "ortu@demo.ompicare.id" } },
+            error: null,
+          }),
           updateUserById: vi.fn().mockResolvedValue({ error: null }),
         },
       },

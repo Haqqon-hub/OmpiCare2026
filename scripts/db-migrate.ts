@@ -125,6 +125,11 @@ async function main() {
     `);
     console.log("\nPublic tables & RLS status:");
     console.table(rows);
+
+    // Tanpa ini, fungsi RPC baru (mis. rate_limit_hit) tetap "not found" dari PostgREST
+    // karena cache skema Supabase masih lama.
+    await client.query("notify pgrst, 'reload schema';");
+    console.log("\n✓ Cache skema Supabase (PostgREST) diminta reload");
   } finally {
     await client.end();
   }
