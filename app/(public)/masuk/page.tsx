@@ -27,12 +27,12 @@ export default async function MasukPage({
   ]);
 
   return (
-    <main className="mx-auto w-full max-w-5xl space-y-6 px-4 py-8 md:px-6 md:py-12">
-      <header className="space-y-2">
-        <h1 className="font-display text-h1 font-bold tracking-tight text-ink">
+    <main className="mx-auto w-full max-w-5xl space-y-5 overflow-x-clip px-4 py-5 sm:space-y-6 sm:py-8 md:px-6 md:py-12">
+      <header className="space-y-1.5 sm:space-y-2">
+        <h1 className="font-display text-h2 font-bold tracking-tight text-ink sm:text-h1">
           Masuk ke OmpiCare
         </h1>
-        <p className="max-w-2xl text-body text-ink-muted">
+        <p className="max-w-2xl text-label text-ink-muted sm:text-body">
           Akses dashboard sekolah, dapur SPPG, Puskesmas, admin pengawas, atau
           verifikasi pelapor via OTP simulasi. Pelapor publik tetap bisa mengirim
           laporan secara anonim tanpa akun.
