@@ -72,6 +72,16 @@ Variabel lingkungan (`.env.example`):
 NEXT_PUBLIC_SUPABASE_URL=
 NEXT_PUBLIC_SUPABASE_ANON_KEY=
 SUPABASE_SERVICE_ROLE_KEY=      # hanya di server, jangan di-commit
+PHONE_HASH_SALT=                # openssl rand -hex 32 (wajib di production)
+IP_HASH_SALT=                   # openssl rand -hex 32 (wajib di production)
+DEVICE_HASH_SALT=               # openssl rand -hex 32 (wajib di production)
+OTP_CODE_SECRET=                # openssl rand -hex 32 (wajib di production)
+OTP_PASSWORD_SECRET=            # openssl rand -hex 32 (wajib di production)
+CRON_SECRET=                    # openssl rand -hex 32 (wajib di production)
+DEMO_MODE=false                 # true hanya untuk demo tanpa Turnstile
+OTP_SIMULASI=false              # true hanya untuk mode demo OTP simulasi
+NEXT_PUBLIC_TURNSTILE_SITE_KEY=
+TURNSTILE_SECRET_KEY=           # wajib di production kecuali DEMO_MODE=true
 ```
 
 ## Akun Demo (untuk Juri)

@@ -260,17 +260,21 @@ export function LaporWizard({
 
     // Mode simulasi lokal saat .env.local belum dikonfigurasi
     if (modeSimulasiLokal) {
+      const todayFolder = new Date().toISOString().slice(0, 10);
+      const simUserId = "00000000-0000-4000-8000-000000000000";
+      const simFileId = (suffix: string) =>
+        `11111111-1111-4111-8111-11111111110${suffix}`;
       const buktiSimulasi: Array<{ jenis: "foto" | "medis"; path_private: string }> = [];
       if (form.foto) {
         buktiSimulasi.push({
           jenis: "foto",
-          path_private: `simulasi/foto-${Date.now()}.${mimeToExt(form.foto.type || "image/webp")}`,
+          path_private: `${simUserId}/${todayFolder}/foto-${simFileId("1")}.${mimeToExt(form.foto.type || "image/webp")}`,
         });
       }
       if (form.buktiMedis && tingkat !== "apresiasi") {
         buktiSimulasi.push({
           jenis: "medis",
-          path_private: `simulasi/medis-${Date.now()}.${mimeToExt(form.buktiMedis.type || "image/webp")}`,
+          path_private: `${simUserId}/${todayFolder}/medis-${simFileId("2")}.${mimeToExt(form.buktiMedis.type || "image/webp")}`,
         });
       }
 

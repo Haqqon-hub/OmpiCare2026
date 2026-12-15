@@ -31,7 +31,7 @@ Dokumen ini menjelaskan bagaimana CekDapur menahan manipulasi, melindungi pelapo
 
 - **NPSN** (Nomor Pokok Sekolah Nasional) adalah nomor resmi sekolah yang bisa dicek publik. Pada MVP, validasinya disimulasikan dengan daftar NPSN di data seed.
 - Kode undangan berlaku 7 hari, sekali pakai (guru) atau maksimal 40 kali (kelas siswa), dan bisa dicabut sekolah.
-- Nomor HP disimpan dalam bentuk **hash** (SHA-256 + salt), tidak sebagai teks asli.
+- Nomor HP, IP, dan sidik jari perangkat disimpan dalam bentuk **HMAC-SHA256** menggunakan secret env terpisah (`PHONE_HASH_SALT`, `IP_HASH_SALT`, `DEVICE_HASH_SALT`), tidak sebagai teks asli dan tanpa salt default di production.
 
 ---
 
@@ -153,7 +153,7 @@ Label: ≥ 80 **Baik** · 60–79 **Cukup** · < 60 **Perlu perhatian**. Metodol
 - **Persetujuan eksplisit** di setiap pengiriman laporan, dengan tautan kebijakan privasi.
 - **Retensi:** data identitas pelapor dihapus atau dianonimkan 12 bulan setelah kasus selesai. Data agregat kasus tetap disimpan.
 - **Hak subjek data:** pengguna bisa mengunduh dan menghapus akunnya. Laporan yang sudah masuk tetap ada tetapi dianonimkan.
-- **Keamanan:** Row Level Security di semua tabel, service role key hanya di server, HTTPS, dan rate limit API.
+- **Keamanan:** Row Level Security di semua tabel (termasuk `rate_limits` dan `otp_codes`), service role key hanya di server, HTTPS, verifikasi kepemilikan & keberadaan file bukti di bucket privat (unik per laporan), proteksi cron & Turnstile *fail-closed* di production, dan rate limit API atomik di PostgreSQL.
 
 ---
 
@@ -162,10 +162,16 @@ Label: ≥ 80 **Baik** · 60–79 **Cukup** · < 60 **Perlu perhatian**. Metodol
 | Aksi | Batas |
 |---|---|
 | Kirim laporan | 3 per akun per hari · 10 per IP per jam |
-| Minta OTP | 3 per nomor per jam |
+| Minta OTP | 3 per nomor per jam · 20 per IP per jam |
+| Verifikasi OTP | Maksimal 5 percobaan per kode (otomatis hangus setelah 5× salah) · 15 per nomor / 20 per IP per jam |
+| Login email | 10 per email per 15 menit · 20 per IP per jam |
+| Unggah bukti | 20 per akun per jam · 30 per IP per jam |
 | Tanggapan SPPG | 5 per kasus |
 
-Tambahan: Cloudflare Turnstile di form lapor dan OTP (mode tak terlihat).
+Tambahan:
+- Rate limit & kode OTP ter-hash (HMAC-SHA256 dengan `OTP_CODE_SECRET`) disimpan di PostgreSQL (`rate_limits`, `otp_codes`) agar konsisten di serverless multi-instance, dan dibandingkan memakai `crypto.timingSafeEqual`.
+- Cloudflare Turnstile di form lapor bersifat *fail-closed* di production (hanya dilewati jika `DEMO_MODE=true`).
+- Pengembalian kode OTP simulasi di respons hanya aktif jika `OTP_SIMULASI=true`.
 
 ---
 

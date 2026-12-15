@@ -263,6 +263,33 @@ async function main() {
   assert.equal(resInvRev.status, 410);
   console.log("  ✓ GET /api/undangan/[kode] menerima kode aktif dan menolak kode kedaluwarsa/dicabut");
 
+  console.log("\n=== 5. Menguji Hardening Rate Limit DB, OTP, dan Cron Fail-Closed (A1–A3) ===");
+  const { data: rlAnon } = await anonClient.from("rate_limits").select("*");
+  assert.equal((rlAnon ?? []).length, 0, "Anon tidak boleh membaca tabel rate_limits");
+  const { data: otpAnon } = await anonClient.from("otp_codes").select("*");
+  assert.equal((otpAnon ?? []).length, 0, "Anon tidak boleh membaca tabel otp_codes");
+
+  const testRlKey = `verify:rl:${Date.now()}`;
+  for (let i = 1; i <= 10; i++) {
+    const { data: hit, error: hitErr } = await adminClient.rpc("rate_limit_hit", {
+      p_key: testRlKey,
+      p_max: 10,
+      p_window_sec: 60,
+    });
+    assert.equal(hitErr, null, "RPC rate_limit_hit harus berhasil");
+    const row = Array.isArray(hit) ? hit[0] : hit;
+    assert.equal(row?.allowed, true, `Request ke-${i} seharusnya masih diizinkan`);
+  }
+  const { data: hit11 } = await adminClient.rpc("rate_limit_hit", {
+    p_key: testRlKey,
+    p_max: 10,
+    p_window_sec: 60,
+  });
+  const row11 = Array.isArray(hit11) ? hit11[0] : hit11;
+  assert.equal(row11?.allowed, false, "Request ke-11 WAJIB ditolak oleh rate_limit_hit");
+  await adminClient.from("rate_limits").delete().eq("key", testRlKey);
+  console.log("  ✓ Tabel `rate_limits` & `otp_codes` terlindungi RLS dan RPC `rate_limit_hit` menolak request ke-11");
+
   console.log("\n🎉 SEMUA VERIFIKASI KEAMANAN, RLS, TRIGGER & API LULUS 100%!");
 }
 

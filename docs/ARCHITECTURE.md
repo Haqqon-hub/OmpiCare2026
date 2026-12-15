@@ -184,4 +184,8 @@ Format error seragam: `{ error: { code: string, message: string } }`.
 - Peta di-load dengan `dynamic(() => import(...), { ssr: false })`.
 - Header keamanan: CSP, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`.
 - `SUPABASE_SERVICE_ROLE_KEY` hanya dipakai di route handler server, tidak pernah dengan prefix `NEXT_PUBLIC_`.
-- Unit test untuk `scoring.ts`, `level.ts`, dan `trust.ts`. Logika ini paling mungkin ditanya juri, jadi harus terbukti benar.
+- Proteksi *fail-closed* di production: endpoint `/api/cron/rekalkulasi` mewajibkan `CRON_SECRET`, verifikasi Turnstile mewajibkan `TURNSTILE_SECRET_KEY` kecuali `DEMO_MODE=true`, dan OTP simulasi hanya aktif jika `OTP_SIMULASI=true`.
+- Hashing memakai HMAC-SHA256 dengan secret terpisah (`PHONE_HASH_SALT`, `IP_HASH_SALT`, `DEVICE_HASH_SALT`, `OTP_CODE_SECRET`, `OTP_PASSWORD_SECRET`) yang wajib diisi di production.
+- Rate limit (`rate_limits` + RPC `rate_limit_hit`) dan kode OTP ter-hash (`otp_codes` + RPC `otp_record_attempt`, maks 5 percobaan, satu kali pakai) disimpan di PostgreSQL agar konsisten di serverless multi-instance, serta dibersihkan berkala oleh cron.
+- Path bukti unggahan (`/api/upload` → `/api/laporan`) diawali `${actor.userId}/`, divalidasi format ketat + kecocokan ekstensi + keberadaan di bucket `bukti-private`, serta dikunci unik di tabel `laporan_bukti`.
+- Unit test untuk `scoring.ts`, `level.ts`, `trust.ts`, `hash.ts`, dan keamanan A1–A5. Logika ini paling mungkin ditanya juri, jadi harus terbukti benar.

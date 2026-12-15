@@ -8,12 +8,22 @@ import {
   apiValidationError,
 } from "@/lib/server/api-response";
 import { requireRoles } from "@/lib/server/auth-guard";
+import { hashIpFromRequest } from "@/lib/server/hash";
+import { checkRateLimit } from "@/lib/server/rate-limit";
+
+const MIME_TO_EXTS: Record<string, string[]> = {
+  "image/jpeg": ["jpg", "jpeg"],
+  "image/png": ["png"],
+  "image/webp": ["webp"],
+  "application/pdf": ["pdf"],
+};
 
 /**
  * POST /api/upload
  * Menghasilkan Signed Upload URL ke Supabase Storage:
  * - 'bukti-private' untuk pelapor / puskesmas / admin (foto makanan atau bukti medis)
  * - 'tanggapan-sppg' khusus peran 'sppg' atau 'admin' untuk lampiran hak jawab
+ * Path objek diawali `${actor.userId}/` agar kepemilikan bukti dapat diverifikasi di /api/laporan (A4).
  */
 export async function POST(req: NextRequest) {
   try {
@@ -23,6 +33,23 @@ export async function POST(req: NextRequest) {
     );
     if (!authCheck.ok) return authCheck.response;
     const { actor } = authCheck;
+
+    const ipHash = hashIpFromRequest(req);
+    const [rlIp, rlUser] = await Promise.all([
+      checkRateLimit(`upload:ip:${ipHash}`, 30, 3600_000),
+      checkRateLimit(`upload:user:${actor.userId}`, 20, 3600_000),
+    ]);
+    if (!rlIp.allowed || !rlUser.allowed) {
+      const retryAfter = Math.max(
+        rlIp.allowed ? 0 : rlIp.retryAfterSeconds,
+        rlUser.allowed ? 0 : rlUser.retryAfterSeconds
+      );
+      return apiError(
+        "RATE_LIMITED",
+        `Terlalu banyak permintaan unggah file. Coba lagi dalam ${retryAfter} detik.`,
+        429
+      );
+    }
 
     const body = await req.json();
     const parsed = requestUploadUrlSchema.safeParse(body);
@@ -40,10 +67,19 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    const allowedExts = MIME_TO_EXTS[mime_type] ?? [];
+    if (!allowedExts.includes(ekstensi)) {
+      return apiError(
+        "INVALID_FILE_TYPE",
+        "Ekstensi file tidak sesuai dengan tipe MIME yang dikirim.",
+        400
+      );
+    }
+
     if (
       bucket === "bukti-private" &&
       jenis === "foto" &&
-      mime_type === "application/pdf"
+      (mime_type === "application/pdf" || ekstensi === "pdf")
     ) {
       return apiError(
         "INVALID_FILE_TYPE",
@@ -54,7 +90,7 @@ export async function POST(req: NextRequest) {
 
     const folder = new Date().toISOString().slice(0, 10);
     const randomId = crypto.randomUUID();
-    const objectPath = `${folder}/${jenis}-${randomId}.${ekstensi}`;
+    const objectPath = `${actor.userId}/${folder}/${jenis}-${randomId}.${ekstensi}`;
 
     const admin = createAdminClient();
     const { data, error } = await admin.storage
