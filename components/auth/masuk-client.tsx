@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -111,6 +111,8 @@ export function MasukClient({
     string | undefined
   >();
   const [logoutLoading, setLogoutLoading] = useState(false);
+  const loginCardRef = useRef<HTMLDivElement | null>(null);
+  const passwordInputRef = useRef<HTMLInputElement | null>(null);
 
   async function handleLogout() {
     setLogoutLoading(true);
@@ -335,9 +337,9 @@ export function MasukClient({
 
     return (
       <div className="space-y-6">
-        <Card className="space-y-5 border-primary/30">
+        <Card className="min-w-0 space-y-5 border-primary/30 p-4 sm:p-5 md:p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="space-y-1.5">
+            <div className="min-w-0 space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge tone="primary" icon={ShieldCheck}>
                   Sesi aktif · {labelPeran}
@@ -346,8 +348,10 @@ export function MasukClient({
                   <SimulationLabel>Sesi simulasi lokal</SimulationLabel>
                 )}
               </div>
-              <CardTitle className="text-h2">{session.label_identitas}</CardTitle>
-              <CardDescription>
+              <CardTitle className="break-words text-h2">
+                {session.label_identitas}
+              </CardTitle>
+              <CardDescription className="break-words">
                 {session.email
                   ? `Masuk sebagai ${session.email}`
                   : session.phone_mask
@@ -365,17 +369,23 @@ export function MasukClient({
             </p>
           )}
 
-          <div className="flex flex-wrap items-center gap-3 pt-1">
+          <div className="grid grid-cols-1 gap-2.5 pt-1 sm:flex sm:flex-wrap sm:items-center sm:gap-3">
             <Link
               href={targetUtama}
-              className={buttonVariants({ variant: "primary" })}
+              className={buttonVariants({
+                variant: "primary",
+                className: "w-full sm:w-auto",
+              })}
             >
               Buka halaman tujuan
               <ArrowRight className="size-4" aria-hidden="true" />
             </Link>
             <Link
               href="/lapor"
-              className={buttonVariants({ variant: "cta" })}
+              className={buttonVariants({
+                variant: "cta",
+                className: "w-full sm:w-auto",
+              })}
             >
               Buat laporan sekarang
             </Link>
@@ -383,6 +393,7 @@ export function MasukClient({
               variant="secondary"
               onClick={handleLogout}
               loading={logoutLoading}
+              className="w-full sm:w-auto"
             >
               <LogOut className="size-4" aria-hidden="true" />
               Keluar
@@ -418,13 +429,14 @@ export function MasukClient({
         </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
+      <div className="grid grid-cols-1 gap-5 sm:gap-6 lg:grid-cols-12 lg:items-start">
         {/* Kolom Utama: Tab Masuk Email / OTP */}
-        <Card className="space-y-5 lg:col-span-7">
+        <div ref={loginCardRef} className="min-w-0 scroll-mt-20 lg:col-span-7">
+        <Card className="min-w-0 space-y-5 p-4 sm:p-5 md:p-6">
           <div
             role="tablist"
             aria-label="Metode masuk OmpiCare"
-            className="grid grid-cols-1 gap-2 rounded-xl border border-line bg-canvas p-1.5 sm:grid-cols-2"
+            className="grid grid-cols-2 gap-1.5 rounded-xl border border-line bg-canvas p-1.5"
           >
             <button
               id="tab-masuk-email"
@@ -434,7 +446,7 @@ export function MasukClient({
               aria-controls="panel-masuk-email"
               onClick={() => setActiveTab("email")}
               className={cn(
-                "flex min-h-[44px] items-center justify-center gap-2 rounded-lg px-3 py-2 text-label font-semibold transition-colors",
+                "flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-caption font-semibold transition-colors sm:gap-2 sm:px-3 sm:text-label",
                 "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
                 activeTab === "email"
                   ? "bg-surface text-ink shadow-sm"
@@ -442,7 +454,8 @@ export function MasukClient({
               )}
             >
               <Building2 className="size-4 shrink-0" aria-hidden="true" />
-              Email (Sekolah / SPPG / Admin)
+              <span className="sm:hidden">Email Akun</span>
+              <span className="hidden sm:inline">Email (Sekolah / SPPG / Admin)</span>
             </button>
             <button
               id="tab-masuk-otp"
@@ -452,7 +465,7 @@ export function MasukClient({
               aria-controls="panel-masuk-otp"
               onClick={() => setActiveTab("otp")}
               className={cn(
-                "flex min-h-[44px] items-center justify-center gap-2 rounded-lg px-3 py-2 text-label font-semibold transition-colors",
+                "flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg px-2.5 py-2 text-caption font-semibold transition-colors sm:gap-2 sm:px-3 sm:text-label",
                 "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
                 activeTab === "otp"
                   ? "bg-surface text-ink shadow-sm"
@@ -460,7 +473,8 @@ export function MasukClient({
               )}
             >
               <Smartphone className="size-4 shrink-0" aria-hidden="true" />
-              OTP Pelapor (Simulasi)
+              <span className="sm:hidden">OTP Simulasi</span>
+              <span className="hidden sm:inline">OTP Pelapor (Simulasi)</span>
             </button>
           </div>
 
@@ -536,6 +550,7 @@ export function MasukClient({
                     <div className="relative">
                       <Input
                         {...p}
+                        ref={passwordInputRef}
                         type={showPassword ? "text" : "password"}
                         autoComplete="current-password"
                         placeholder="Minimal 6 karakter"
@@ -648,8 +663,8 @@ export function MasukClient({
 
               {otpRequested && (
                 <div className="space-y-4 rounded-2xl border border-line bg-canvas p-4">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="space-y-1">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div className="min-w-0 space-y-1">
                       <Badge tone="signal" icon={Sparkles}>
                         OTP Simulasi {otpMask ? `· ${otpMask}` : ""}
                       </Badge>
@@ -666,6 +681,7 @@ export function MasukClient({
                       <Button
                         type="button"
                         variant="secondary"
+                        className="w-full shrink-0 sm:w-auto"
                         onClick={() => {
                           setKodeOtp(otpSimCode);
                           setOtpError(undefined);
@@ -719,11 +735,12 @@ export function MasukClient({
             </div>
           )}
         </Card>
+        </div>
 
         {/* Kolom Samping: Kode Undangan + Akun Demo Simulasi */}
-        <div className="space-y-6 lg:col-span-5">
+        <div className="min-w-0 space-y-5 sm:space-y-6 lg:col-span-5">
           {/* Kartu Kode Undangan */}
-          <Card className="space-y-4">
+          <Card className="min-w-0 space-y-4 p-4 sm:p-5 md:p-6">
             <div className="flex items-start gap-3">
               <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-soft text-primary">
                 <Ticket className="size-5" aria-hidden="true" />
@@ -766,12 +783,12 @@ export function MasukClient({
                 </span>
                 <SimulationLabel>Simulasi</SimulationLabel>
               </div>
-              <div className="flex flex-wrap gap-2">
+              <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap">
                 {CONTOH_UNDANGAN_SIMULASI.map((item) => (
                   <Link
                     key={item.kode}
                     href={`/undangan/${item.kode}`}
-                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-line bg-canvas px-3 py-2 text-caption font-medium text-ink transition-colors hover:border-primary/40 hover:bg-primary-soft/50"
+                    className="inline-flex min-h-[44px] w-full items-center justify-between gap-1.5 rounded-xl border border-line bg-canvas px-3 py-2 text-caption font-medium text-ink transition-colors hover:border-primary/40 hover:bg-primary-soft/50 sm:w-auto sm:justify-start"
                   >
                     <span className="font-mono font-semibold">{item.kode}</span>
                     <span className="text-ink-muted">· {item.label}</span>
@@ -782,7 +799,7 @@ export function MasukClient({
           </Card>
 
           {/* Kartu Akun Demo (tanpa hardcode kata sandi) */}
-          <Card className="space-y-4">
+          <Card className="min-w-0 space-y-4 p-4 sm:p-5 md:p-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <CardTitle className="text-h3">Akun Demo per Peran</CardTitle>
               <SimulationLabel>Data simulasi OmpiCare</SimulationLabel>
@@ -797,26 +814,33 @@ export function MasukClient({
               {DEMO_ACCOUNTS.map((akun) => (
                 <li
                   key={akun.email}
-                  className="flex items-center justify-between gap-3 px-3.5 py-2.5"
+                  className="flex flex-col gap-2 px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:py-2.5"
                 >
-                  <div className="min-w-0 space-y-0.5">
-                    <p className="truncate text-label font-semibold text-ink">
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <p className="break-words text-label font-semibold text-ink sm:truncate">
                       {akun.label}
                     </p>
-                    <p className="truncate font-mono text-caption text-ink-muted">
+                    <p className="break-all font-mono text-caption text-ink-muted sm:truncate">
                       {akun.email}
                     </p>
                   </div>
                   <Button
                     type="button"
-                    variant="ghost"
+                    variant="secondary"
                     onClick={() => {
                       setActiveTab("email");
                       setEmail(akun.email);
                       setEmailError(undefined);
                       setLoginNotice(null);
+                      loginCardRef.current?.scrollIntoView({
+                        behavior: "smooth",
+                        block: "start",
+                      });
+                      setTimeout(() => {
+                        passwordInputRef.current?.focus();
+                      }, 250);
                     }}
-                    className="shrink-0"
+                    className="w-full shrink-0 sm:w-auto sm:border-transparent sm:bg-transparent sm:text-primary sm:hover:bg-primary-soft"
                   >
                     Isi email
                   </Button>
