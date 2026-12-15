@@ -24,6 +24,8 @@ vi.mock("@/lib/server/auth-guard", () => ({
 import { GET as getCron } from "@/app/api/cron/rekalkulasi/route";
 import { POST as postOtp } from "@/app/api/auth/otp-simulasi/route";
 import { POST as postLaporan } from "@/app/api/laporan/route";
+import { POST as postKlaimUndangan } from "@/app/api/undangan/klaim/route";
+import { GET as getUndanganKode } from "@/app/api/undangan/[kode]/route";
 import { verifyTurnstileToken } from "@/lib/server/rate-limit";
 import { hashOtpCode } from "@/lib/server/hash";
 import { buktiInputSchema } from "@/lib/validations/laporan";
@@ -437,5 +439,35 @@ describe("A4: Validasi ketat path bukti unggahan", () => {
     expect(resMissing.status).toBe(400);
     const jsonMissing = await resMissing.json();
     expect(jsonMissing.error?.code).toBe("BUKTI_NOT_FOUND");
+  });
+});
+
+describe("Rate limit endpoint publik undangan", () => {
+  it("menolak 429 pada POST /api/undangan/klaim dan GET /api/undangan/[kode] saat batas IP terlampaui", async () => {
+    mockCreateAdminClient.mockReturnValue({
+      rpc: vi.fn().mockResolvedValue({
+        data: [{ allowed: false, remaining: 0, retry_after: 120 }],
+        error: null,
+      }),
+    });
+
+    const resKlaim = await postKlaimUndangan(
+      new NextRequest("http://localhost:3000/api/undangan/klaim", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          kode: "GURU-SIM001",
+          email: "guru@contoh.id",
+          password: "Password123!",
+        }),
+      })
+    );
+    expect(resKlaim.status).toBe(429);
+
+    const resCek = await getUndanganKode(
+      new NextRequest("http://localhost:3000/api/undangan/GURU-SIM001"),
+      { params: Promise.resolve({ kode: "GURU-SIM001" }) }
+    );
+    expect(resCek.status).toBe(429);
   });
 });
