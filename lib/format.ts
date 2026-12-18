@@ -1,6 +1,8 @@
 import type { Level } from "@/components/ui";
 import type { KategoriLaporan, SlhsStatus } from "@/lib/supabase/types";
 
+const DEFAULT_TIME_ZONE = "Asia/Jakarta";
+
 /** Label manusiawi untuk kategori laporan. */
 export const KATEGORI_LABEL: Record<KategoriLaporan, string> = {
   gejala: "Gejala setelah makan",
@@ -21,6 +23,7 @@ export function formatSlhsLabel(status: SlhsStatus, berlaku?: string | null): st
         const bulanTahun = new Intl.DateTimeFormat("id-ID", {
           month: "short",
           year: "numeric",
+          timeZone: DEFAULT_TIME_ZONE,
         }).format(tgl);
         return `SLHS aktif s.d. ${bulanTahun}`;
       }
@@ -46,6 +49,7 @@ export function formatWaktuRelatif(iso: string): string {
     day: "numeric",
     month: "short",
     year: "numeric",
+    timeZone: DEFAULT_TIME_ZONE,
   }).format(new Date(iso));
 }
 
@@ -78,6 +82,7 @@ export function formatTanggalWaktu(iso: string): string {
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
+    timeZone: DEFAULT_TIME_ZONE,
   }).format(date);
 }
 

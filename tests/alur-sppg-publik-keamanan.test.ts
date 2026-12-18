@@ -86,6 +86,11 @@ function createMockDb(queues: Record<string, DbResult[]>) {
   return {
     client: {
       from: (table: string) => makeBuilder(table),
+      rpc: () =>
+        Promise.resolve({
+          data: [{ allowed: true, remaining: 29, retry_after: 3600 }],
+          error: null,
+        }),
       storage: {
         from: (bucket: string) => ({
           getPublicUrl: (path: string) => ({

@@ -22,7 +22,12 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const body = await req.json();
+    let body: unknown;
+    try {
+      body = await req.json();
+    } catch {
+      return apiError("BAD_REQUEST", "Format permintaan tidak valid.", 400);
+    }
     const parsed = loginEmailSchema.safeParse(body);
     if (!parsed.success) {
       return apiValidationError(parsed.error);
@@ -76,6 +81,10 @@ export async function POST(req: NextRequest) {
       access_token: data.session?.access_token ?? null,
     });
   } catch {
-    return apiError("BAD_REQUEST", "Format permintaan tidak valid.", 400);
+    return apiError(
+      "INTERNAL_ERROR",
+      "Terjadi kesalahan pada layanan autentikasi server.",
+      500
+    );
   }
 }
