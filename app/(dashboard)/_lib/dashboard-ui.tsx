@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -212,9 +213,19 @@ export function DashboardHeader({
           <div className="flex flex-wrap items-center gap-2">
             <Link
               href="/"
-              className="font-display text-lg font-bold tracking-tight text-primary focus:outline-none focus:ring-2 focus:ring-primary rounded-md"
+              className="inline-flex items-center gap-2 rounded-md font-display text-lg font-bold tracking-tight text-ink focus:outline-none focus:ring-2 focus:ring-primary"
             >
-              OmpiCare
+              <Image
+                src="/logo-ompicare.png"
+                alt=""
+                width={22}
+                height={31}
+                priority
+                className="h-7 w-auto shrink-0"
+              />
+              <span>
+                Ompi<span className="text-primary">Care</span>
+              </span>
             </Link>
             <span className="inline-flex items-center rounded-full border border-line bg-canvas px-2.5 py-0.5 text-xs font-medium text-ink-muted">
               {LABEL_PERAN[actor.peran] ?? actor.peran}
