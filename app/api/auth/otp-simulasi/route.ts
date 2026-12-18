@@ -44,11 +44,20 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const body = (await req.json()) as {
+    let body: {
       aksi?: "minta" | "verifikasi";
       nomor_hp?: string;
       kode_otp?: string;
     };
+    try {
+      body = (await req.json()) as {
+        aksi?: "minta" | "verifikasi";
+        nomor_hp?: string;
+        kode_otp?: string;
+      };
+    } catch {
+      return apiError("BAD_REQUEST", "Format permintaan tidak valid.", 400);
+    }
 
     const aksi = body.aksi ?? (body.kode_otp ? "verifikasi" : "minta");
     const ipHash = hashIpFromRequest(req);
@@ -292,6 +301,10 @@ export async function POST(req: NextRequest) {
       access_token: signInData.session?.access_token ?? null,
     });
   } catch {
-    return apiError("BAD_REQUEST", "Format permintaan tidak valid.", 400);
+    return apiError(
+      "INTERNAL_ERROR",
+      "Terjadi kesalahan pada layanan OTP server.",
+      500
+    );
   }
 }

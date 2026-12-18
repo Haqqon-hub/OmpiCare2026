@@ -22,6 +22,7 @@ vi.mock("@/lib/server/auth-guard", () => ({
 }));
 
 import { GET as getCron } from "@/app/api/cron/rekalkulasi/route";
+import { POST as postLogin } from "@/app/api/auth/login/route";
 import { POST as postOtp } from "@/app/api/auth/otp-simulasi/route";
 import { POST as postLaporan } from "@/app/api/laporan/route";
 import { POST as postKlaimUndangan } from "@/app/api/undangan/klaim/route";
@@ -473,5 +474,42 @@ describe("Rate limit endpoint publik undangan", () => {
       { params: Promise.resolve({ kode: "GURU-SIM001" }) }
     );
     expect(resCek.status).toBe(429);
+  });
+});
+
+describe("Status error server vs JSON invalid pada /api/auth/login", () => {
+  it("mengembalikan 500 INTERNAL_ERROR saat env server kosong di production, dan 400 BAD_REQUEST saat JSON rusak", async () => {
+    setEnv({ NODE_ENV: "production", IP_HASH_SALT: undefined });
+    const resEnv = await postLogin(
+      new NextRequest("http://localhost:3000/api/auth/login", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          email: "sdn01@demo.ompicare.id",
+          password: "TestPassword123",
+        }),
+      })
+    );
+    expect(resEnv.status).toBe(500);
+    const jsonEnv = await resEnv.json();
+    expect(jsonEnv.error?.code).toBe("INTERNAL_ERROR");
+
+    setEnv({ NODE_ENV: "test", IP_HASH_SALT: "test-ip-salt" });
+    mockCreateAdminClient.mockReturnValue({
+      rpc: vi.fn().mockResolvedValue({
+        data: [{ allowed: true, remaining: 19, retry_after: 3600 }],
+        error: null,
+      }),
+    });
+    const resBadJson = await postLogin(
+      new NextRequest("http://localhost:3000/api/auth/login", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{bukan-json",
+      })
+    );
+    expect(resBadJson.status).toBe(400);
+    const jsonBad = await resBadJson.json();
+    expect(jsonBad.error?.code).toBe("BAD_REQUEST");
   });
 });
